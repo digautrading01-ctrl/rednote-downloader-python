@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RedNote Downloader</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --red:    #ff2442;
+      --red-dk: #d41b38;
+      --red-lt: #fff0f2;
+      --gray-1: #f7f7f8;
+      --gray-2: #ebebed;
+      --gray-3: #c8c8cc;
+      --gray-4: #88888f;
+      --gray-5: #444448;
+      --text:   #1a1a1c;
+      --radius: 14px;
+      --shadow: 0 2px 18px rgba(0,0,0,.08);
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--gray-1);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 0 16px 60px;
+    }
+
+    /* ── Header ── */
+    header {
+      width: 100%;
+      max-width: 700px;
+      text-align: center;
+      padding: 52px 0 36px;
+    }
+    .logo {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .logo-icon {
+      width: 44px; height: 44px;
+      background: var(--red);
+      border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .logo-icon svg { width: 26px; height: 26px; fill: #fff; }
+    header h1 { font-size: 1.9rem; font-weight: 700; letter-spacing: -.3px; }
+    header p  { margin-top: 6px; color: var(--gray-4); font-size: .95rem; }
+
+    /* ── Card ── */
+    .card {
+      width: 100%; max-width: 700px;
+      background: #fff;
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 28px 28px 24px;
+      margin-bottom: 20px;
+    }
+
+    /* ── URL Input ── */
+    .input-label {
+      font-size: .82rem;
+      font-weight: 600;
+      color: var(--gray-4);
+      text-transform: uppercase;
+      letter-spacing: .5px;
+      margin-bottom: 8px;
+    }
+    textarea#url-input {
+      width: 100%;
+      height: 96px;
+      border: 1.5px solid var(--gray-2);
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: .95rem;
+      font-family: inherit;
+      resize: none;
+      outline: none;
+      transition: border-color .2s;
+      color: var(--text);
+      background: var(--gray-1);
+    }
+    textarea#url-input:focus { border-color: var(--red); background: #fff; }
+    textarea#url-input::placeholder { color: var(--gray-3); }
+
+    .hint {
+      margin-top: 7px;
+      font-size: .8rem;
+      color: var(--gray-4);
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 10px;
+      margin-top: 14px;
+      justify-content: flex-end;
+    }
+    button {
+      cursor: pointer;
+      border: none;
+      border-radius: 8px;
+      font-family: inherit;
+      font-size: .9rem;
+      font-weight: 600;
+      transition: background .15s, opacity .15s, transform .1s;
+    }
+    button:active { transform: scale(.97); }
+    .btn-ghost {
+      padding: 9px 18px;
+      background: var(--gray-1);
+      color: var(--gray-5);
+      border: 1.5px solid var(--gray-2);
+    }
+    .btn-ghost:hover { background: var(--gray-2); }
+    .btn-primary {
+      padding: 9px 22px;
+      background: var(--red);
+      color: #fff;
+    }
+    .btn-primary:hover { background: var(--red-dk); }
+    .btn-primary:disabled { opacity: .5; cursor: not-allowed; }
+
+    /* ── Spinner ── */
+    .spinner-wrap {
+      display: flex; align-items: center; justify-content: center;
+      gap: 12px;
+      padding: 20px 0;
+      color: var(--gray-4);
+      font-size: .9rem;
+    }
+    .spinner {
+      width: 22px; height: 22px;
+      border: 3px solid var(--gray-2);
+      border-top-color: var(--red);
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Error banner ── */
+    .error-box {
+      width: 100%; max-width: 700px;
+      background: #fff5f6;
+      border: 1.5px solid #ffc8cc;
+      border-radius: var(--radius);
+      padding: 16px 20px;
+      color: #c0001e;
+      font-size: .9rem;
+      margin-bottom: 20px;
+    }
+    .error-box strong { display: block; margin-bottom: 4px; }
+
+    /* ── Video info ── */
+    .video-meta {
+      display: flex;
+      gap: 18px;
+      margin-bottom: 22px;
+    }
+    .thumb-wrap {
+      flex-shrink: 0;
+      width: 110px; height: 110px;
+      border-radius: 10px;
+      overflow: hidden;
+      background: var(--gray-2);
+    }
+    .thumb-wrap img {
+      width: 100%; height: 100%;
+      object-fit: cover;
+    }
+    .thumb-placeholder {
+      width: 100%; height: 100%;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .thumb-placeholder svg { width: 36px; height: 36px; fill: var(--gray-3); }
+    .meta-text { flex: 1; min-width: 0; }
+    .video-title {
+      font-size: 1rem;
+      font-weight: 600;
+      line-height: 1.4;
+      margin-bottom: 6px;
+      word-break: break-word;
+    }
+    .meta-row {
+      display: flex; gap: 16px; flex-wrap: wrap;
+      margin-top: 8px;
+    }
+    .meta-chip {
+      font-size: .78rem;
+      color: var(--gray-4);
+      display: flex; align-items: center; gap: 4px;
+    }
+    .meta-chip svg { width: 13px; height: 13px; fill: var(--gray-3); }
+
+    /* ── Quality grid ── */
+    .section-label {
+      font-size: .82rem;
+      font-weight: 600;
+      color: var(--gray-4);
+      text-transform: uppercase;
+      letter-spacing: .5px;
+      margin-bottom: 10px;
+    }
+    .quality-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+      gap: 10px;
+    }
+    .quality-card {
+      border: 1.5px solid var(--gray-2);
+      border-radius: 10px;
+      padding: 12px 14px;
+      cursor: pointer;
+      transition: border-color .15s, background .15s;
+      position: relative;
+      user-select: none;
+    }
+    .quality-card:hover { border-color: var(--red); background: var(--red-lt); }
+    .quality-card.selected {
+      border-color: var(--red);
+      background: var(--red-lt);
+    }
+    .quality-card.selected::after {
+      content: "";
+      position: absolute;
+      top: 8px; right: 8px;
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--red);
+    }
+    .qcard-label {
+      font-size: .88rem;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 3px;
+    }
+    .qcard-meta {
+      font-size: .75rem;
+      color: var(--gray-4);
+      display: flex; gap: 8px; flex-wrap: wrap; align-items: center;
+    }
+    .badge {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-size: .7rem;
+      font-weight: 600;
+    }
+    .badge-best  { background: #fff0d6; color: #a06000; }
+    .badge-audio { background: #e6f6ea; color: #1a7a3a; }
+    .badge-noaudio { background: var(--gray-2); color: var(--gray-4); }
+
+    /* ── Download action ── */
+    .download-row {
+      margin-top: 22px;
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .btn-download {
+      padding: 11px 28px;
+      background: var(--red);
+      color: #fff;
+      border-radius: 10px;
+      font-size: .95rem;
+      font-weight: 700;
+      display: flex; align-items: center; gap: 8px;
+      flex-shrink: 0;
+    }
+    .btn-download:hover { background: var(--red-dk); }
+    .btn-download:disabled { opacity: .5; cursor: not-allowed; }
+    .btn-download svg { width: 16px; height: 16px; fill: #fff; flex-shrink: 0; }
+
+    .dl-status {
+      font-size: .85rem;
+      color: var(--gray-4);
+    }
+    .dl-status.working { color: var(--red); }
+    .dl-status.done    { color: #1a7a3a; }
+
+    .hidden { display: none !important; }
+
+    @media (max-width: 480px) {
+      .card { padding: 20px 16px; }
+      header h1 { font-size: 1.5rem; }
+      .video-meta { flex-direction: column; }
+      .thumb-wrap { width: 100%; height: 180px; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">
+      <!-- RedNote-style bookmark icon -->
+      <svg viewBox="0 0 24 24"><path d="M17 3H7a2 2 0 0 0-2 2v16l7-3 7 3V5a2 2 0 0 0-2-2z"/></svg>
+    </div>
+    <h1>RedNote Downloader</h1>
+  </div>
+  <p>Download Xiaohongshu / RedNote videos in any quality up to 4K</p>
+</header>
+
+<!-- ── URL Input Card ── -->
+<div class="card">
+  <div class="input-label">Paste URL or Share Text</div>
+  <textarea id="url-input"
+    placeholder="Paste a RedNote link or share text here&#10;e.g. https://www.xiaohongshu.com/explore/... or https://xhslink.com/..."></textarea>
+  <div class="hint">
+    Supports all link types: explore, discovery/item, short links (xhslink.com), and share text with query parameters.
+  </div>
+  <div class="btn-row">
+    <button class="btn-ghost" id="clear-btn">Clear</button>
+    <button class="btn-primary" id="fetch-btn">Fetch Video Info</button>
+  </div>
+</div>
+
+<!-- ── Loading ── -->
+<div class="card hidden" id="loading-card">
+  <div class="spinner-wrap">
+    <div class="spinner"></div>
+    <span id="loading-msg">Fetching video information...</span>
+  </div>
+</div>
+
+<!-- ── Error ── -->
+<div class="error-box hidden" id="error-box">
+  <strong>Error</strong>
+  <span id="error-msg"></span>
+</div>
+
+<!-- ── Result Card ── -->
+<div class="card hidden" id="result-card">
+  <div class="video-meta">
+    <div class="thumb-wrap" id="thumb-wrap">
+      <div class="thumb-placeholder">
+        <svg viewBox="0 0 24 24"><path d="M18 4l2 4h-3l-2-4h-2l2 4h-3l-2-4H8l2 4H7L5 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V4h-4z"/></svg>
+      </div>
+    </div>
+    <div class="meta-text">
+      <div class="video-title" id="video-title">—</div>
+      <div class="meta-row">
+        <span class="meta-chip" id="meta-uploader" style="display:none">
+          <svg viewBox="0 0 24 24"><path d="M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10zm0 2c-5.33 0-8 2.67-8 4v2h16v-2c0-1.33-2.67-4-8-4z"/></svg>
+          <span id="uploader-name"></span>
+        </span>
+        <span class="meta-chip" id="meta-duration" style="display:none">
+          <svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20A10 10 0 0 0 12 2zm.5 5v5.25l4.5 2.67-.75 1.23L11 13V7h1.5z"/></svg>
+          <span id="duration-text"></span>
+        </span>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-label">Select Quality</div>
+  <div class="quality-grid" id="quality-grid"></div>
+
+  <div class="download-row">
+    <button class="btn-download" id="download-btn" disabled>
+      <svg viewBox="0 0 24 24"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg>
+      Download
+    </button>
+    <span class="dl-status" id="dl-status"></span>
+  </div>
+</div>
+
+<script>
+  const $ = id => document.getElementById(id);
+
+  let currentUrl   = "";
+  let selectedFmt  = null;
+  let videoTitle   = "rednote_video";
+
+  // ── Helpers ──────────────────────────────────────────────────────────────
+  function showError(msg) {
+    $("error-msg").textContent = msg;
+    $("error-box").classList.remove("hidden");
+  }
+  function hideError() {
+    $("error-box").classList.add("hidden");
+  }
+  function setLoading(on, msg = "Fetching video information...") {
+    $("loading-msg").textContent = msg;
+    $("loading-card").classList.toggle("hidden", !on);
+  }
+  function formatDuration(secs) {
+    if (!secs) return null;
+    const h = Math.floor(secs / 3600);
+    const m = Math.floor((secs % 3600) / 60);
+    const s = Math.floor(secs % 60);
+    if (h > 0) return `${h}:${String(m).padStart(2,"0")}:${String(s).padStart(2,"0")}`;
+    return `${m}:${String(s).padStart(2,"0")}`;
+  }
+
+  // ── Fetch video info ─────────────────────────────────────────────────────
+  $("fetch-btn").addEventListener("click", async () => {
+    const raw = $("url-input").value.trim();
+    if (!raw) { showError("Please paste a RedNote URL or share text first."); return; }
+
+    hideError();
+    $("result-card").classList.add("hidden");
+    setLoading(true);
+    $("fetch-btn").disabled = true;
+
+    try {
+      const res  = await fetch("/api/info", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: raw }),
+      });
+      const data = await res.json();
+      if (!res.ok) { showError(data.error || "Unknown error."); return; }
+
+      renderResult(data);
+    } catch (err) {
+      showError("Network error: " + err.message);
+    } finally {
+      setLoading(false);
+      $("fetch-btn").disabled = false;
+    }
+  });
+
+  // ── Render result ────────────────────────────────────────────────────────
+  function renderResult(data) {
+    currentUrl  = data.url;
+    videoTitle  = data.title || "rednote_video";
+    selectedFmt = null;
+    $("download-btn").disabled = true;
+    $("dl-status").textContent = "";
+
+    // Thumbnail
+    const thumbWrap = $("thumb-wrap");
+    thumbWrap.innerHTML = "";
+    if (data.thumbnail) {
+      const img = document.createElement("img");
+      img.src = data.thumbnail;
+      img.alt = "thumbnail";
+      img.onerror = () => { img.style.display = "none"; };
+      thumbWrap.appendChild(img);
+    } else {
+      thumbWrap.innerHTML = `<div class="thumb-placeholder">
+        <svg viewBox="0 0 24 24"><path d="M18 4l2 4h-3l-2-4h-2l2 4h-3l-2-4H8l2 4H7L5 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V4h-4z"/></svg>
+      </div>`;
+    }
+
+    // Meta
+    $("video-title").textContent = data.title || "Untitled";
+
+    const uploaderEl = $("meta-uploader");
+    if (data.uploader) {
+      $("uploader-name").textContent = data.uploader;
+      uploaderEl.style.display = "flex";
+    } else {
+      uploaderEl.style.display = "none";
+    }
+
+    const durEl = $("meta-duration");
+    const durStr = formatDuration(data.duration);
+    if (durStr) {
+      $("duration-text").textContent = durStr;
+      durEl.style.display = "flex";
+    } else {
+      durEl.style.display = "none";
+    }
+
+    // Quality cards
+    const grid = $("quality-grid");
+    grid.innerHTML = "";
+    (data.formats || []).forEach((fmt, idx) => {
+      const card = document.createElement("div");
+      card.className = "quality-card";
+      card.dataset.formatId = fmt.format_id;
+
+      let badges = "";
+      if (fmt.is_best) badges += `<span class="badge badge-best">Recommended</span>`;
+      if (fmt.has_audio) badges += `<span class="badge badge-audio">Audio</span>`;
+      else               badges += `<span class="badge badge-noaudio">No Audio</span>`;
+
+      card.innerHTML = `
+        <div class="qcard-label">${escHtml(fmt.label)}</div>
+        <div class="qcard-meta">
+          <span>${escHtml(fmt.filesize_str)}</span>
+          ${badges}
+        </div>`;
+
+      card.addEventListener("click", () => {
+        document.querySelectorAll(".quality-card").forEach(c => c.classList.remove("selected"));
+        card.classList.add("selected");
+        selectedFmt = fmt.format_id;
+        $("download-btn").disabled = false;
+      });
+
+      // Pre-select first (Best Available)
+      if (idx === 0) {
+        card.classList.add("selected");
+        selectedFmt = fmt.format_id;
+        $("download-btn").disabled = false;
+      }
+
+      grid.appendChild(card);
+    });
+
+    $("result-card").classList.remove("hidden");
+  }
+
+  function escHtml(str) {
+    return String(str ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  }
+
+  // ── Download ─────────────────────────────────────────────────────────────
+  $("download-btn").addEventListener("click", async () => {
+    if (!selectedFmt || !currentUrl) return;
+
+    const btn    = $("download-btn");
+    const status = $("dl-status");
+
+    btn.disabled = true;
+    status.className = "dl-status working";
+    status.textContent = "Downloading on server, please wait...";
+
+    try {
+      const res = await fetch("/api/download", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          url:       currentUrl,
+          format_id: selectedFmt,
+          title:     videoTitle,
+        }),
+      });
+
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        status.className = "dl-status";
+        showError(data.error || `Server error ${res.status}`);
+        return;
+      }
+
+      // Trigger browser download from blob
+      const blob = await res.blob();
+      const disposition = res.headers.get("Content-Disposition") || "";
+      const nameMatch   = disposition.match(/filename\*?=(?:UTF-8'')?["']?([^"';\r\n]+)/i);
+      const filename    = nameMatch ? decodeURIComponent(nameMatch[1]) : `${videoTitle}.mp4`;
+
+      const blobUrl = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href     = blobUrl;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
+
+      status.className = "dl-status done";
+      status.textContent = "Download started!";
+    } catch (err) {
+      status.className = "dl-status";
+      showError("Network error: " + err.message);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  // ── Clear ─────────────────────────────────────────────────────────────────
+  $("clear-btn").addEventListener("click", () => {
+    $("url-input").value = "";
+    $("result-card").classList.add("hidden");
+    hideError();
+    currentUrl  = "";
+    selectedFmt = null;
+  });
+
+  // ── Enter key in textarea ─────────────────────────────────────────────────
+  $("url-input").addEventListener("keydown", e => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      $("fetch-btn").click();
+    }
+  });
+</script>
+</body>
+</html>
