@@ -91,6 +91,53 @@ ffmpeg -version
 
 ---
 
+## Unlocking full quality (1080p / 4K / H.265)
+
+Xiaohongshu's server only returns the **720p H.264 stream** to unauthenticated requests.
+All higher-quality tiers (1080p, 2160p/4K, H.265, AV1) are gated behind a login and are
+only embedded in the page when the request carries a valid session cookie.
+
+To unlock them, pass your logged-in browser session to the server via **one** of these
+environment variables set before you run `python app.py`:
+
+### Option A — pull cookies directly from a browser (easiest)
+
+```bash
+# Windows (PowerShell)
+$env:XHS_COOKIES_BROWSER = "edge"   # or chrome, firefox, brave, opera, vivaldi, chromium
+python app.py
+
+# macOS / Linux
+XHS_COOKIES_BROWSER=chrome python app.py
+```
+
+The browser must be installed on the **same machine** as the server and you must be
+**logged into Xiaohongshu** in that browser. yt-dlp reads the browser's cookie database
+directly (no extension needed).
+
+### Option B — export cookies to a file
+
+1. Install a browser extension that can export cookies in Netscape format:
+   - Chrome / Edge: **"Get cookies.txt LOCALLY"**
+   - Firefox: **"Export Cookies"**
+2. Visit `www.xiaohongshu.com` while logged in, then export cookies to a file
+   (e.g. `xhs_cookies.txt`).
+3. Start the server pointing at that file:
+
+```bash
+# Windows (PowerShell)
+$env:XHS_COOKIES_FILE = "C:\Users\you\xhs_cookies.txt"
+python app.py
+
+# macOS / Linux
+XHS_COOKIES_FILE=/home/you/xhs_cookies.txt python app.py
+```
+
+> If neither variable is set the server still works, but quality will be limited to 720p.
+> The UI displays a warning banner in that case.
+
+---
+
 ## Running the app
 
 ```bash
@@ -290,22 +337,6 @@ Downloads a video in the requested format and returns the binary file.
 | Very slow download | Large high-quality file being downloaded server-side | Normal behaviour; wait for the browser prompt |
 | "Download completed but output file was not found" | Disk full or temp directory is not writable | Free up disk space or change `DOWNLOAD_DIR` in `app.py` |
 
-### Using cookies for private or login-required content
-
-If a post requires a RedNote account to view, pass your browser cookies to yt-dlp by adding a `cookiesfrombrowser` option in `app.py`:
-
-```python
-# In api_info() and api_download(), add to ydl_opts:
-"cookiesfrombrowser": ("chrome",),   # or "firefox", "edge", etc.
-```
-
-Alternatively, export your cookies to a Netscape-format file and use:
-
-```python
-"cookiefile": "/path/to/cookies.txt",
-```
-
----
 
 ## Limitations
 

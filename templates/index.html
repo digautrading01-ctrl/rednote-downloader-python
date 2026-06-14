@@ -145,6 +145,27 @@
     }
     @keyframes spin { to { transform: rotate(360deg); } }
 
+    /* ── Auth warning banner ── */
+    .auth-warn {
+      width: 100%; max-width: 700px;
+      background: #fffbea;
+      border: 1.5px solid #f0c040;
+      border-radius: var(--radius);
+      padding: 14px 20px;
+      font-size: .875rem;
+      margin-bottom: 20px;
+      line-height: 1.5;
+    }
+    .auth-warn strong { display: block; margin-bottom: 3px; color: #7a5800; }
+    .auth-warn p { color: #5a4200; }
+    .auth-warn code {
+      background: #fdf3c0;
+      border-radius: 4px;
+      padding: 1px 5px;
+      font-size: .82rem;
+      font-family: monospace;
+    }
+
     /* ── Error banner ── */
     .error-box {
       width: 100%; max-width: 700px;
@@ -331,6 +352,18 @@
   </div>
 </div>
 
+<!-- ── Auth warning ── -->
+<div class="auth-warn hidden" id="auth-warn">
+  <strong>Limited quality — authentication not configured</strong>
+  <p>
+    Xiaohongshu only serves 720p to unauthenticated requests. To unlock 1080p, 4K, and
+    H.265 streams, set <code>XHS_COOKIES_BROWSER=edge</code> (or <code>chrome</code>,
+    <code>firefox</code>) before starting the server, or set <code>XHS_COOKIES_FILE</code>
+    to a Netscape cookies.txt exported from your logged-in browser.
+    See the README for full instructions.
+  </p>
+</div>
+
 <!-- ── Error ── -->
 <div class="error-box hidden" id="error-box">
   <strong>Error</strong>
@@ -378,6 +411,17 @@
   let currentUrl   = "";
   let selectedFmt  = null;
   let videoTitle   = "rednote_video";
+
+  // ── Auth status check ─────────────────────────────────────────────────────
+  (async () => {
+    try {
+      const res  = await fetch("/api/status");
+      const data = await res.json();
+      if (!data.auth_configured) {
+        $("auth-warn").classList.remove("hidden");
+      }
+    } catch (_) { /* non-fatal */ }
+  })();
 
   // ── Helpers ──────────────────────────────────────────────────────────────
   function showError(msg) {

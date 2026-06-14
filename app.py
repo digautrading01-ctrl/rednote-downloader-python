@@ -19,6 +19,45 @@ REDNOTE_HOSTS = {
     "www.xhslink.com",
 }
 
+# ---------------------------------------------------------------------------
+# Cookie configuration
+#
+# Xiaohongshu gates quality above 720p behind authentication.
+# Set ONE of these environment variables before starting the server to unlock
+# higher quality streams (1080p, 4K, H.265, etc.):
+#
+#   XHS_COOKIES_BROWSER   Browser name to pull cookies from automatically.
+#                         Supported: chrome, firefox, edge, safari, opera,
+#                         brave, chromium, vivaldi
+#                         Example: XHS_COOKIES_BROWSER=edge
+#
+#   XHS_COOKIES_FILE      Path to a Netscape-format cookies.txt file.
+#                         Export with a browser extension such as
+#                         "Get cookies.txt LOCALLY" (Chrome/Edge) or
+#                         "Export Cookies" (Firefox).
+#                         Example: XHS_COOKIES_FILE=C:\Users\you\xhs_cookies.txt
+# ---------------------------------------------------------------------------
+_COOKIES_BROWSER = os.environ.get("XHS_COOKIES_BROWSER", "").strip() or None
+_COOKIES_FILE    = os.environ.get("XHS_COOKIES_FILE",    "").strip() or None
+
+
+def _ydl_base_opts() -> dict:
+    """Return yt-dlp options shared by both info and download calls."""
+    opts: dict = {"quiet": True, "no_warnings": True}
+    if _COOKIES_BROWSER:
+        opts["cookiesfrombrowser"] = (_COOKIES_BROWSER,)
+    elif _COOKIES_FILE:
+        opts["cookiefile"] = _COOKIES_FILE
+    return opts
+
+
+def _auth_configured() -> bool:
+    return bool(_COOKIES_BROWSER or _COOKIES_FILE)
+
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
 
 def extract_url(raw: str) -> str | None:
     """
@@ -83,8 +122,8 @@ def quality_label(f: dict) -> str:
     parts.append(ext)
     vcodec = f.get("vcodec") or ""
     if vcodec and vcodec != "none":
-        codec_short = vcodec.split(".")[0]  # e.g. "avc1" → "avc1"
-        if codec_short not in ("avc1", "mp4v"):
+        codec_short = vcodec.split(".")[0]
+        if codec_short not in ("avc1", "mp4v", "h264"):
             parts.append(codec_short)
     return " · ".join(parts)
 
@@ -98,6 +137,19 @@ def index():
     return render_template("index.html")
 
 
+@app.route("/api/status", methods=["GET"])
+def api_status():
+    """Return server capability info so the frontend can warn about quality limits."""
+    return jsonify({
+        "auth_configured": _auth_configured(),
+        "cookies_source": (
+            f"browser:{_COOKIES_BROWSER}" if _COOKIES_BROWSER
+            else f"file:{_COOKIES_FILE}" if _COOKIES_FILE
+            else None
+        ),
+    })
+
+
 @app.route("/api/info", methods=["POST"])
 def api_info():
     body = request.get_json(force=True, silent=True) or {}
@@ -109,11 +161,7 @@ def api_info():
     if not url:
         return jsonify({"error": "Could not find a valid RedNote URL in the input."}), 400
 
-    ydl_opts = {
-        "quiet": True,
-        "no_warnings": True,
-        "skip_download": True,
-    }
+    ydl_opts = {**_ydl_base_opts(), "skip_download": True}
 
     try:
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
@@ -126,16 +174,16 @@ def api_info():
 
     raw_formats = info.get("formats") or []
 
-    # Include video-bearing formats AND the "direct" original-quality format
-    # (yt-dlp sets quality=1 on "direct" but leaves vcodec unset, so the normal
-    # vcodec check would silently drop it — that was the quality cap bug).
+    # Include video-bearing formats AND the "direct" original-quality format.
+    # yt-dlp sets quality=1 on "direct" but leaves vcodec unset, so the normal
+    # vcodec check would silently drop it.
     video_formats = sorted(
         (
             f for f in raw_formats
             if (f.get("vcodec") or "none") != "none" or f.get("format_id") == "direct"
         ),
         # "direct" has quality=1; regular streams have no quality field (→ 0).
-        # Within each quality tier, sort by height then bitrate, highest first.
+        # Within each tier, sort by height then bitrate, highest first.
         key=lambda f: (f.get("quality") or 0, f.get("height") or 0, f.get("tbr") or 0),
         reverse=True,
     )
@@ -177,6 +225,7 @@ def api_info():
             "duration": info.get("duration"),
             "uploader": info.get("uploader") or info.get("creator") or "",
             "formats": formats,
+            "auth_configured": _auth_configured(),
         }
     )
 
@@ -185,7 +234,7 @@ def api_info():
 def api_download():
     body = request.get_json(force=True, silent=True) or {}
     url = body.get("url", "").strip()
-    format_id = body.get("format_id") or "bestvideo[ext=mp4]+bestaudio[ext=m4a]/bestvideo+bestaudio/best"
+    format_id = body.get("format_id") or "direct/bestvideo[ext=mp4]+bestaudio[ext=m4a]/bestvideo+bestaudio/best"
     title = body.get("title") or "rednote_video"
 
     if not url:
@@ -195,11 +244,10 @@ def api_download():
     output_tmpl = str(DOWNLOAD_DIR / f"{token}.%(ext)s")
 
     ydl_opts = {
+        **_ydl_base_opts(),
         "format": format_id,
         "outtmpl": output_tmpl,
         "merge_output_format": "mp4",
-        "quiet": True,
-        "no_warnings": True,
     }
 
     try:
